@@ -5,7 +5,7 @@ Tags: mask, input masks, elementor form, elementor, elementor form builder
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.2
-Stable tag: 2.7.4
+Stable tag: 2.7.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Elementor tested up to: 4.2.1
@@ -192,6 +192,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 - [Live Demo of Elementor Form Input Masks](https://coolplugins.net/add-input-masks-elementor-form/?utm_source=fim_plugin&utm_medium=readme&utm_campaign=demo&utm_content=installation)  
 
 == Changelog ==
+
+= 2.7.5 - 2026-12-31 =
+* Improved: Deactivation feedback modal design and required note validation.
+* Improved: Opt-in notice and review notice flow.
 
 = 2.7.4 - Jul 31, 2026 =
 * Tested up to: Elementor 4.2.1 and Elementor Pro 4.2.1.
