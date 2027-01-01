@@ -193,7 +193,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 2.7.5 - 2026-12-31 =
+= 2.7.5 - Jan 01, 2027 =
 * Improved: Deactivation feedback modal design and required note validation.
 * Improved: Opt-in notice and review notice flow.
 
