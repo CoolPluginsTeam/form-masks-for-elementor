@@ -5,7 +5,7 @@
  * Description: Form Input Masks for Elementor Form creates a custom control in the field advanced tab for customizing your fields with masks. This plugin requires Elementor Pro (Form Widget).
  * Author: Cool Plugins
  * Author URI: https://coolplugins.net/?utm_source=fim_plugin&utm_medium=inside&utm_campaign=author_page&utm_content=plugins_list
- * Version: 2.7.4
+ * Version: 2.7.5
  * Requires at least: 5.5
  * Requires PHP: 7.4
  * Text Domain: form-masks-for-elementor
@@ -23,7 +23,7 @@
 	exit();
 }
 
-define( 'FME_VERSION', '2.7.4' );
+define( 'FME_VERSION', '2.7.5' );
 define( 'FME_FILE', __FILE__ );
 define( 'FME_PLUGIN_BASE', plugin_basename( FME_FILE ) );
 define( 'FME_PHP_MINIMUM_VERSION', '7.4' );
@@ -78,10 +78,6 @@ class Form_Masks_For_Elementor {
 
     public function plugin_loads(){
 
-		if(!class_exists('CPFM_Feedback_Notice')){
-			require_once FME_PLUGIN_PATH . 'admin/feedback/cpfm-common-notice.php';
-		}
-
         if ( did_action( 'elementor/loaded' ) && class_exists( '\Elementor\Plugin' ) ) {
 
 			require_once FME_PLUGIN_PATH . '/admin/marketing/fme-marketing-common.php';
@@ -95,11 +91,20 @@ class Form_Masks_For_Elementor {
 
             $notice = [
 
-                'title' => __('Elementor Form Addons by Cool Plugins', 'form-masks-for-elementor'),
-                'message' => __('Help us make this plugin more compatible with your site by sharing non-sensitive site data.', 'form-masks-for-elementor'),
-                'pages' => ['cool-formkit','cfkef-entries','cool-formkit&tab=recaptcha-settings'],
+                'title'          => __('Elementor Form Addons by Cool Plugins', 'form-masks-for-elementor'),
+                'message'        => __('Help us make this plugin more compatible with your site by sharing non-sensitive site data.', 'form-masks-for-elementor'),
+                'pages'          => ['cool-formkit','cfkef-entries','cool-formkit&tab=recaptcha-settings'],
                 'always_show_on' => ['cool-formkit','cfkef-entries','cool-formkit&tab=recaptcha-settings'], // This enables auto-show
-                'plugin_name'=>'fme'
+                'plugin_name'    => 'fme',
+                'i18n'           => [
+                    'panel_title'       => __('Help Improve Plugins', 'form-masks-for-elementor'),
+                    'yes_label'         => __("Yes, it's OK", 'form-masks-for-elementor'),
+                    'no_label'          => __('No, Thanks', 'form-masks-for-elementor'),
+                    'more_info'         => __('More info', 'form-masks-for-elementor'),
+                    'consent_intro'     => __("Opt in to receive email updates about security improvements, new features, helpful tutorials, and occasional special offers. We'll collect:", 'form-masks-for-elementor'),
+                    'consent_item_site' => __('Your website home URL and WordPress admin email.', 'form-masks-for-elementor'),
+                    'consent_link'      => __('Click here', 'form-masks-for-elementor'),
+                ],
             ];
 
             \CPFM_Feedback_Notice::cpfm_register_notice('cool_forms', $notice);
@@ -111,26 +116,186 @@ class Form_Masks_For_Elementor {
                 //phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
                 $GLOBALS['cool_plugins_feedback']['cool_forms'][] = $notice;
            
-            });
+        });
+
+        add_action('init', array($this, 'register_cpfm_deactivation_feedback'), 999);
+        add_action('init', array($this, 'register_cpfm_review'), 999);
         
         add_action('cpfm_after_opt_in_fme', function($category) {
+            if ($category === 'cool_forms') {
+                update_option( 'cfef_usage_share_data', 'on' );
+                if ( class_exists( '\CPFM_Usage_Cron' ) ) {
+                    \CPFM_Usage_Cron::cpfm_schedule_event( 'fme_extra_data_update' );
+                }
+                do_action( 'fme_extra_data_update' );
+            }
+        });
 
-                
-
-                if ($category === 'cool_forms') {
-
-                    require_once FME_PLUGIN_PATH . 'admin/feedback/cron/fme-class-cron.php';
-
-                    fme_cronjob::fme_send_data();
-                    update_option( 'cfef_usage_share_data','on' );   
-                } 
+        add_action('cpfm_after_opt_out_fme', function($category) {
+            if ($category === 'cool_forms') {
+                update_option( 'cfef_usage_share_data', '' );
+                wp_clear_scheduled_hook( 'fme_extra_data_update' );
+            }
         });
 	}
 
+    /**
+     * Register Form Input Masks for Elementor Form with the shared CPFM review framework.
+     *
+     * @return void
+     */
+    public function register_cpfm_review() {
+        if ( ! is_admin() ) {
+            return;
+        }
+
+        if ( ! class_exists( '\CPFM_Review' ) ) {
+            $review_file = FME_PLUGIN_PATH . 'admin/cpfm-feedback/class-cpfm-review.php';
+            if ( file_exists( $review_file ) ) {
+                require_once $review_file;
+            }
+        }
+
+        if ( ! class_exists( '\CPFM_Review' ) ) {
+            return;
+        }
+
+        $name = __( 'Form Input Masks for Elementor Form', 'form-masks-for-elementor' );
+
+        \CPFM_Review::cpfm_register(
+            array(
+                'id'          => 'fme',
+                'plugin_file' => defined( 'FME_FILE' ) ? FME_FILE : '',
+                'plugin_name' => $name,
+                'review_url'  => 'https://wordpress.org/support/plugin/form-masks-for-elementor/reviews/#new-post',
+                'capability'  => 'update_plugins',
+                'own_screens' => array( 'elementor_page_cool-formkit' ),
+                'trigger'     => array(
+                    'type'  => 'install_age',
+                    'hours' => 72,
+                ),
+                'notice'      => array(
+                    'enabled'  => true,
+                    'template' => 'two_step',
+                    'screens'  => array( 'plugins', 'elementor_page_cool-formkit' ),
+                ),
+                'row'         => array(
+                    'enabled' => true,
+                ),
+                'legacy'      => array(
+                    'done_options'  => array(
+                        'fme_elementor_notice_dismiss' => 'yes',
+                    ),
+                    'install_dates' => array( 'fme-installDate', 'fme-install-date' ),
+                    'mirror_write'  => array(
+                        'fme_elementor_notice_dismiss' => 'yes',
+                    ),
+                ),
+                'i18n'        => array(
+                    /* translators: %s: plugin name. */
+                    'like_question' => sprintf( __( 'Do you like the %s plugin?', 'form-masks-for-elementor' ), $name ),
+                    'yes_button'    => __( 'Yes, I like it', 'form-masks-for-elementor' ),
+                    'dismiss_link'  => __( 'Not good, dismiss', 'form-masks-for-elementor' ),
+                    'later_link'    => __( 'Ask me later', 'form-masks-for-elementor' ),
+                    'thanks_line'   => __( 'That is great to hear! A quick review on WordPress.org would really help us.', 'form-masks-for-elementor' ),
+                    'submit_button' => __( 'Submit review', 'form-masks-for-elementor' ),
+                    'no_link'       => __( 'I do not like it, dismiss', 'form-masks-for-elementor' ),
+                    'row_question'  => __( 'Do you like this plugin?', 'form-masks-for-elementor' ),
+                    /* translators: %s: plugin name. */
+                    'inline_title'  => sprintf( __( 'Enjoying %s?', 'form-masks-for-elementor' ), $name ),
+                    'inline_text'   => __( 'A short review helps other site owners find it.', 'form-masks-for-elementor' ),
+                    'close_label'   => __( 'Close', 'form-masks-for-elementor' ),
+                ),
+            )
+        );
+    }
+
+    /**
+     * Register Form Input Masks for Elementor Form with the shared CPFM deactivation survey.
+     *
+     * @return void
+     */
+    public function register_cpfm_deactivation_feedback() {
+        if ( ! is_admin() || ! class_exists( '\CPFM_Deactivation_Feedback' ) ) {
+            return;
+        }
+
+        \CPFM_Deactivation_Feedback::cpfm_register(
+            array(
+                'id'                     => 'fme',
+                'slug'                   => 'form-masks-for-elementor',
+                'plugin_name'            => 'Form Input Masks for Elementor Form',
+                'version'                => defined( 'FME_VERSION' ) ? FME_VERSION : '',
+                'api'                    => defined( 'FME_FEEDBACK_URL' ) ? FME_FEEDBACK_URL : 'https://feedback.coolplugins.net/',
+                'site_key'               => '14',
+                'install_date_option'    => 'fme-install-date',
+                'initial_version_option' => 'fme-v',
+                'reasons'                => array(
+                    'not_working'  => array(
+                        'title'       => __( "The plugin isn't working", 'form-masks-for-elementor' ),
+                        'placeholder' => __( 'Which problem did you run into? We read every reply.', 'form-masks-for-elementor' ),
+                    ),
+                    'not_expected' => array(
+                        'title'       => __( "It didn't do what I expected", 'form-masks-for-elementor' ),
+                        'placeholder' => __( 'What were you hoping it would do?', 'form-masks-for-elementor' ),
+                    ),
+                    'found_better' => array(
+                        'title'       => __( 'I found a better plugin', 'form-masks-for-elementor' ),
+                        'placeholder' => __( 'Mind sharing which one?', 'form-masks-for-elementor' ),
+                    ),
+                    'temporary'    => array(
+                        'title'       => __( "It's a temporary deactivation", 'form-masks-for-elementor' ),
+                        'placeholder' => '',
+                    ),
+                    'other'        => array(
+                        'title'       => __( 'Another reason', 'form-masks-for-elementor' ),
+                        'placeholder' => __( 'Please tell us more', 'form-masks-for-elementor' ),
+                    ),
+                ),
+                'i18n'                   => array(
+                    'title'        => __( 'Before you go…', 'form-masks-for-elementor' ),
+                    /* translators: %s: plugin name (bold). */
+                    'intro'        => __( 'What made you deactivate %s? Your answer helps us fix it.', 'form-masks-for-elementor' ),
+                    'submit'       => __( 'Submit & Deactivate', 'form-masks-for-elementor' ),
+                    'skip'         => __( 'Skip & Deactivate', 'form-masks-for-elementor' ),
+                    'deactivating' => __( 'Deactivating…', 'form-masks-for-elementor' ),
+                    'pick_reason'  => __( 'Please choose a reason.', 'form-masks-for-elementor' ),
+                    'pick_note'    => __( 'Please share details before submitting.', 'form-masks-for-elementor' ),
+                    'close_label'  => __( 'Close', 'form-masks-for-elementor' ),
+                    /* translators: %s: company name. */
+                    'byline'       => __( 'A plugin by %s', 'form-masks-for-elementor' ),
+                    'consent'      => __( 'Submitting shares your reason plus your site URL, admin email and basic environment details (PHP, WordPress, active plugins). Skip & Deactivate sends nothing.', 'form-masks-for-elementor' ),
+                ),
+            )
+        );
+    }
+
     private function includes() {
 
-		require_once FME_PLUGIN_PATH . 'admin/feedback/cron/fme-class-cron.php';
-		
+        if ( ! defined( 'CPFM_DIR' ) ) {
+            define( 'CPFM_DIR', FME_PLUGIN_PATH . 'admin/cpfm-feedback/' );
+        }
+        if ( ! defined( 'CPFM_URL' ) ) {
+            define( 'CPFM_URL', FME_PLUGIN_URL . 'admin/cpfm-feedback/' );
+        }
+        require_once FME_PLUGIN_PATH . 'admin/cpfm-feedback/cron/class-cron.php';
+        if ( class_exists( '\CPFM_Usage_Cron' ) ) {
+            \CPFM_Usage_Cron::cpfm_register(
+                array(
+                    'id'                     => 'fme',
+                    'plugin_name'            => 'Form Input Masks for Elementor Form',
+                    'version'                => defined( 'FME_VERSION' ) ? FME_VERSION : '',
+                    'api'                    => defined( 'FME_FEEDBACK_URL' ) ? FME_FEEDBACK_URL : 'https://feedback.coolplugins.net/',
+                    'cron_hook'              => 'fme_extra_data_update',
+                    'consent_callback'       => static function () {
+                        return 'on' === get_option( 'cfef_usage_share_data' );
+                    },
+                    'install_date_option'    => 'fme-install-date',
+                    'initial_version_option' => 'fme-v',
+                    'site_key'               => '14',
+                )
+            );
+        }
 	}
 
     /**
@@ -227,7 +392,13 @@ class Form_Masks_For_Elementor {
 
 
 		if ( is_admin() ) {
-			require_once FME_PLUGIN_PATH . 'admin/feedback/admin-feedback-form.php';
+			$cpfm_loader = FME_PLUGIN_PATH . 'admin/cpfm-feedback/class-cpfm-loader.php';
+			if ( file_exists( $cpfm_loader ) ) {
+				require_once $cpfm_loader;
+				if ( class_exists( '\CPFM_Loader' ) ) {
+					\CPFM_Loader::load();
+				}
+			}
 		}
     }
 
@@ -315,8 +486,10 @@ class Form_Masks_For_Elementor {
 
     public static function fme_cron_job_init()
 		{
-			if (!wp_next_scheduled('fme_extra_data_update')) {
-				wp_schedule_event(time(), 'every_30_days', 'fme_extra_data_update');
+			if ( class_exists( '\CPFM_Usage_Cron' ) ) {
+				\CPFM_Usage_Cron::cpfm_schedule_event( 'fme_extra_data_update' );
+			} elseif ( ! wp_next_scheduled( 'fme_extra_data_update' ) ) {
+				wp_schedule_event( time(), 'every_30_days', 'fme_extra_data_update' );
 			}
 		}
 

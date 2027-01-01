@@ -69,10 +69,12 @@ function cfef_handle_unchecked_checkbox() {
                 // form mask
 
                 if (!wp_next_scheduled('fme_extra_data_update')) {
-                    if (class_exists('fme_cronjob') && method_exists('fme_cronjob', 'fme_send_data')) {
-                        fme_cronjob::fme_send_data();
+                    if (class_exists('\CPFM_Usage_Cron')) {
+                        \CPFM_Usage_Cron::cpfm_schedule_event('fme_extra_data_update');
+                    } else {
+                        wp_schedule_event(time(), 'every_30_days', 'fme_extra_data_update');
                     }
-                    wp_schedule_event(time(), 'every_30_days', 'fme_extra_data_update');
+                    do_action('fme_extra_data_update');
                 }
 
 
